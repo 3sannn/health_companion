@@ -4,6 +4,11 @@ import { ConfigModule } from '@nestjs/config';
 import { validateEnv } from './config/env.validation';
 import { UserModule } from './modules/user/user.module';
 import { BillingModule } from './modules/billing/billing.module';
+import { WhatsAppModule } from './modules/whatsapp/whatsapp.module';
+import { ReminderModule } from './modules/reminder/reminder.module';
+import { HealthLogModule } from './modules/health-log/health-log.module';
+import { AiModule } from './modules/ai/ai.module';
+import { WeeklyReportModule } from './modules/weekly-report/weekly-report.module';
 
 @Module({
   imports: [
@@ -15,6 +20,11 @@ import { BillingModule } from './modules/billing/billing.module';
     }),
     UserModule,
     BillingModule,
+    WhatsAppModule,
+    ReminderModule,
+    HealthLogModule,
+    AiModule,
+    WeeklyReportModule,
   ],
 })
 export class AppModule {}
