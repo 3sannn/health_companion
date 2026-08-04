@@ -12,6 +12,11 @@ enum MetricType {
   BLOOD_SUGAR
   WEIGHT
   HYDRATION
+  SLEEP
+  EXERCISE
+  MOOD
+  CHECKIN_MORNING
+  CHECKIN_EVENING
   SYMPTOM
   GENERAL
 }
@@ -20,6 +25,11 @@ model User {
   id          String    @id @default(uuid()) @db.Uuid
   phoneNumber String    @unique @map("phone_number") @db.VarChar(20)
   fullName    String?   @map("full_name") @db.VarChar(100)
+  avatarUrl   String?   @map("avatar_url") @db.VarChar(255)
+  role        String    @default("USER") @db.VarChar(20)
+  healthInfo  Json?     @map("health_info")
+  dailyGoals  Json?     @map("daily_goals")
+  preferences Json?     @map("preferences")
   timeZone    String    @default("UTC") @map("time_zone") @db.VarChar(50)
   isActive    Boolean   @default(true) @map("is_active")
   createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz
@@ -31,6 +41,8 @@ model User {
   subscriptions       Subscription[]
   habitStreak         HabitStreak?
   aiWeeklyDigests     AiWeeklyDigest[]
+  ownedFamilies       FamilyGroup[]       @relation("FamilyOwner")
+  familyMemberships   FamilyMember[]
 
   @@index([deletedAt])
   @@map("users")
@@ -85,17 +97,40 @@ model MedicationSchedule {
 }
 
 model Subscription {
-  id                   String   @id @default(uuid()) @db.Uuid
-  userId               String   @map("user_id") @db.Uuid
-  stripeCustomerId     String?  @map("stripe_customer_id") @db.VarChar(100)
-  stripeSubscriptionId String?  @map("stripe_subscription_id") @db.VarChar(100)
-  planStatus           String   @default("FREE") @map("plan_status") @db.VarChar(20)
-  currentPeriodEnd     DateTime @map("current_period_end") @db.Timestamptz
-  createdAt            DateTime @default(now()) @map("created_at") @db.Timestamptz
+  id                     String    @id @default(uuid()) @db.Uuid
+  userId                 String    @map("user_id") @db.Uuid
+  stripeCustomerId       String?   @map("stripe_customer_id") @db.VarChar(100)
+  stripeSubscriptionId   String?   @map("stripe_subscription_id") @db.VarChar(100)
+  razorpayCustomerId     String?   @map("razorpay_customer_id") @db.VarChar(100)
+  razorpaySubscriptionId String?   @map("razorpay_subscription_id") @db.VarChar(100)
+  provider               String    @default("STRIPE") @db.VarChar(20)
+  planStatus             String    @default("FREE") @map("plan_status") @db.VarChar(20)
+  billingStatus          String    @default("ACTIVE") @map("billing_status") @db.VarChar(20)
+  cancelAtPeriodEnd      Boolean   @default(false) @map("cancel_at_period_end")
+  currentPeriodStart     DateTime  @default(now()) @map("current_period_start") @db.Timestamptz
+  currentPeriodEnd       DateTime  @map("current_period_end") @db.Timestamptz
+  createdAt              DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt              DateTime  @updatedAt @map("updated_at") @db.Timestamptz
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  invoices Invoice[]
 
   @@map("subscriptions")
+}
+
+model Invoice {
+  id             String   @id @default(uuid()) @db.Uuid
+  subscriptionId String   @map("subscription_id") @db.Uuid
+  invoiceNumber  String   @map("invoice_number") @db.VarChar(100)
+  amountPaid     Decimal  @map("amount_paid") @db.Decimal(10, 2)
+  currency       String   @default("USD") @db.VarChar(10)
+  status         String   @default("PAID") @db.VarChar(20)
+  invoiceUrl     String?  @map("invoice_url") @db.VarChar(255)
+  paidAt         DateTime @default(now()) @map("paid_at") @db.Timestamptz
+
+  subscription Subscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+
+  @@map("invoices")
 }
 
 model AiWeeklyDigest {
@@ -110,4 +145,72 @@ model AiWeeklyDigest {
 
   @@index([userId, weekStartDate(sort: Desc)])
   @@map("ai_weekly_digests")
+}
+
+model FamilyGroup {
+  id        String   @id @default(uuid()) @db.Uuid
+  name      String   @db.VarChar(100)
+  ownerId   String   @map("owner_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  owner      User              @relation("FamilyOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  members    FamilyMember[]
+  invites    FamilyInvite[]
+  challenges FamilyChallenge[]
+
+  @@map("family_groups")
+}
+
+model FamilyMember {
+  id            String   @id @default(uuid()) @db.Uuid
+  familyGroupId String   @map("family_group_id") @db.Uuid
+  userId        String   @map("user_id") @db.Uuid
+  role          String   @default("MEMBER") @db.VarChar(20)
+  joinedAt      DateTime @default(now()) @map("joined_at") @db.Timestamptz
+
+  familyGroup FamilyGroup @relation(fields: [familyGroupId], references: [id], onDelete: Cascade)
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([familyGroupId, userId])
+  @@map("family_members")
+}
+
+model FamilyInvite {
+  id            String   @id @default(uuid()) @db.Uuid
+  familyGroupId String   @map("family_group_id") @db.Uuid
+  inviteePhone  String   @map("invitee_phone") @db.VarChar(20)
+  inviteToken   String   @unique @map("invite_token") @db.VarChar(100)
+  status        String   @default("PENDING") @db.VarChar(20)
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz
+  expiresAt     DateTime @map("expires_at") @db.Timestamptz
+
+  familyGroup FamilyGroup @relation(fields: [familyGroupId], references: [id], onDelete: Cascade)
+
+  @@map("family_invites")
+}
+
+model FamilyChallenge {
+  id            String   @id @default(uuid()) @db.Uuid
+  familyGroupId String   @map("family_group_id") @db.Uuid
+  title         String   @db.VarChar(100)
+  targetMetric  String   @map("target_metric") @db.VarChar(50)
+  targetGoal    Decimal  @map("target_goal") @db.Decimal(10, 2)
+  status        String   @default("ACTIVE") @db.VarChar(20)
+  startDate     DateTime @default(now()) @map("start_date") @db.Timestamptz
+  endDate       DateTime @map("end_date") @db.Timestamptz
+
+  familyGroup FamilyGroup @relation(fields: [familyGroupId], references: [id], onDelete: Cascade)
+
+  @@map("family_challenges")
+}
+
+model FeatureFlag {
+  id          String   @id @default(uuid()) @db.Uuid
+  key         String   @unique @db.VarChar(100)
+  description String   @db.VarChar(255)
+  isEnabled   Boolean  @default(false) @map("is_enabled")
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@map("feature_flags")
 }
