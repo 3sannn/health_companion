@@ -1,0 +1,113 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum MetricType {
+  BLOOD_PRESSURE
+  BLOOD_SUGAR
+  WEIGHT
+  HYDRATION
+  SYMPTOM
+  GENERAL
+}
+
+model User {
+  id          String    @id @default(uuid()) @db.Uuid
+  phoneNumber String    @unique @map("phone_number") @db.VarChar(20)
+  fullName    String?   @map("full_name") @db.VarChar(100)
+  timeZone    String    @default("UTC") @map("time_zone") @db.VarChar(50)
+  isActive    Boolean   @default(true) @map("is_active")
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+  deletedAt   DateTime? @map("deleted_at") @db.Timestamptz
+
+  healthLogs          HealthLog[]
+  medicationSchedules MedicationSchedule[]
+  subscriptions       Subscription[]
+  habitStreak         HabitStreak?
+  aiWeeklyDigests     AiWeeklyDigest[]
+
+  @@index([deletedAt])
+  @@map("users")
+}
+
+model HealthLog {
+  id           String     @id @default(uuid()) @db.Uuid
+  userId       String     @map("user_id") @db.Uuid
+  metricType   MetricType @map("metric_type")
+  numericVal   Decimal?   @map("numeric_val") @db.Decimal(10, 2)
+  secondaryVal Decimal?   @map("secondary_val") @db.Decimal(10, 2)
+  unit         String     @db.VarChar(20)
+  notes        String?    @db.VarChar(255)
+  recordedAt   DateTime   @default(now()) @map("recorded_at") @db.Timestamptz
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, recordedAt(sort: Desc)])
+  @@index([userId, metricType, recordedAt(sort: Desc)])
+  @@map("health_logs")
+}
+
+model HabitStreak {
+  id            String    @id @default(uuid()) @db.Uuid
+  userId        String    @unique @map("user_id") @db.Uuid
+  currentStreak Int       @default(0) @map("current_streak")
+  longestStreak Int       @default(0) @map("longest_streak")
+  lastLoggedAt  DateTime? @map("last_logged_at") @db.Timestamptz
+  updatedAt     DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("habit_streaks")
+}
+
+model MedicationSchedule {
+  id             String    @id @default(uuid()) @db.Uuid
+  userId         String    @map("user_id") @db.Uuid
+  medicationName String    @map("medication_name") @db.VarChar(100)
+  dosage         String    @db.VarChar(50)
+  cronExpression String    @map("cron_expression") @db.VarChar(50)
+  isEnabled      Boolean   @default(true) @map("is_enabled")
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+  deletedAt      DateTime? @map("deleted_at") @db.Timestamptz
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isEnabled])
+  @@index([deletedAt])
+  @@map("medication_schedules")
+}
+
+model Subscription {
+  id                   String   @id @default(uuid()) @db.Uuid
+  userId               String   @map("user_id") @db.Uuid
+  stripeCustomerId     String?  @map("stripe_customer_id") @db.VarChar(100)
+  stripeSubscriptionId String?  @map("stripe_subscription_id") @db.VarChar(100)
+  planStatus           String   @default("FREE") @map("plan_status") @db.VarChar(20)
+  currentPeriodEnd     DateTime @map("current_period_end") @db.Timestamptz
+  createdAt            DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("subscriptions")
+}
+
+model AiWeeklyDigest {
+  id                 String   @id @default(uuid()) @db.Uuid
+  userId             String   @map("user_id") @db.Uuid
+  weekStartDate      DateTime @map("week_start_date") @db.Timestamptz
+  digestSummary      String   @map("digest_summary") @db.Text
+  disclaimerAppended Boolean  @default(true) @map("disclaimer_appended")
+  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, weekStartDate(sort: Desc)])
+  @@map("ai_weekly_digests")
+}

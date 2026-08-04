@@ -1,0 +1,48 @@
+{
+  "name": "health-companion",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Your WhatsApp Health Companion — production monorepo",
+  "license": "UNLICENSED",
+  "engines": {
+    "node": ">=20.0.0",
+    "pnpm": ">=9.0.0"
+  },
+  "packageManager": "pnpm@9.15.4",
+  "scripts": {
+    "build": "pnpm -r run build",
+    "dev": "pnpm --parallel --filter @health-companion/api --filter @health-companion/web run dev",
+    "dev:api": "pnpm --filter @health-companion/api run dev",
+    "dev:web": "pnpm --filter @health-companion/web run dev",
+    "dev:worker": "pnpm --filter @health-companion/worker-reminders run dev",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "typecheck": "pnpm -r run typecheck",
+    "clean": "pnpm -r exec rimraf dist .next out coverage",
+    "db:generate": "pnpm --filter @health-companion/database run generate",
+    "db:migrate:dev": "pnpm --filter @health-companion/database run migrate:dev",
+    "docker:up": "docker compose up -d",
+    "docker:down": "docker compose down",
+    "docker:logs": "docker compose logs -f",
+    "prepare": "husky || true"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.19.0",
+    "eslint": "^9.19.0",
+    "eslint-config-prettier": "^10.0.1",
+    "eslint-plugin-import": "^2.31.0",
+    "globals": "^15.14.0",
+    "husky": "^9.1.7",
+    "lint-staged": "^15.4.3",
+    "prettier": "^3.4.2",
+    "rimraf": "^6.0.1",
+    "typescript": "^5.7.3",
+    "typescript-eslint": "^8.22.0"
+  },
+  "lint-staged": {
+    "*.{js,mjs,cjs,ts,tsx,json,md,yml,yaml}": "prettier --write",
+    "*.{js,mjs,cjs,ts,tsx}": "eslint --fix"
+  }
+}
