@@ -9,6 +9,8 @@ import { ReminderModule } from './modules/reminder/reminder.module';
 import { HealthLogModule } from './modules/health-log/health-log.module';
 import { AiModule } from './modules/ai/ai.module';
 import { WeeklyReportModule } from './modules/weekly-report/weekly-report.module';
+import { FamilyModule } from './modules/family/family.module';
+import { AdminModule } from './modules/admin/admin.module';
 
 @Module({
   imports: [
@@ -25,6 +27,8 @@ import { WeeklyReportModule } from './modules/weekly-report/weekly-report.module
     HealthLogModule,
     AiModule,
     WeeklyReportModule,
+    FamilyModule,
+    AdminModule,
   ],
 })
 export class AppModule {}
